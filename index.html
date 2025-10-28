@@ -1,0 +1,507 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Quiz – Styles d’attachement (+ compatibilité)</title>
+<meta name="description" content="Quiz des styles d'attachement avec lien partageable et calcul de compatibilité." />
+<style>
+  :root{
+    --bg:#0f1221;--card:#171a2b;--ink:#eef2ff;--muted:#9aa3b2;--accent:#8ab4ff;--ok:#5ee1a6;--warn:#ffd36b;--bad:#ff8a8a;
+    --radius:18px;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;font-family:Inter,system-ui,Segoe UI,Roboto,Helvetica,Arial,sans-serif;background:radial-gradient(1200px 600px at 10% -10%,#1b2040 0%,#0f1221 60%),var(--bg);color:var(--ink);}
+  .wrap{max-width:920px;margin:40px auto;padding:24px}
+  .card{background:linear-gradient(180deg,rgba(255,255,255,.04),rgba(255,255,255,.02));border:1px solid rgba(255,255,255,.07);border-radius:var(--radius);box-shadow:0 10px 30px rgba(0,0,0,.35);padding:28px}
+  h1{font-size:clamp(22px,3vw,32px);margin:0 0 8px}
+  p.lead{color:var(--muted);margin:0 0 18px}
+  .progress{height:10px;background:#232743;border-radius:999px;overflow:hidden;margin:18px 0 8px}
+  .bar{height:100%;width:0;background:linear-gradient(90deg,var(--accent),#b58cff);transition:width .3s ease}
+  .step{color:var(--muted);font-size:14px;margin-bottom:8px}
+  .q{font-size:clamp(18px,2.4vw,22px);margin:10px 0 14px}
+  .choices{display:grid;gap:12px}
+  .choice{display:flex;gap:12px;align-items:flex-start;background:#1a1f3a;border:1px solid transparent;border-radius:14px;padding:14px 16px;cursor:pointer;transition:transform .08s ease,border-color .15s ease,background .15s ease}
+  .choice:hover{transform:translateY(-1px);border-color:#2a3060}
+  .choice input{accent-color:#728cff;margin-top:3px}
+  .kbd{display:inline-block;min-width:22px;text-align:center;font-weight:700;background:#11162a;border:1px solid #2a2f52;border-radius:8px;padding:2px 6px;margin-right:6px;color:#aeb7d7}
+  .nav{display:flex;gap:10px;justify-content:space-between;margin-top:18px;flex-wrap:wrap}
+  button{border:0;border-radius:12px;padding:12px 16px;cursor:pointer;font-weight:600}
+  .ghost{background:#202647;color:#cbd3ee}
+  .primary{background:linear-gradient(90deg,#7aa2ff,#a184ff);color:#0b0f22}
+  .primary:disabled{opacity:.5;cursor:not-allowed}
+  .hide{display:none}
+  .pill{display:inline-block;padding:6px 10px;border-radius:999px;font-size:12px;border:1px solid rgba(255,255,255,.15);color:#cfd7ff}
+  .result{display:grid;gap:14px}
+  .scores{display:grid;gap:10px}
+  .meter{display:grid;grid-template-columns:160px 1fr 60px;gap:10px;align-items:center}
+  .meter .label{color:#cfd7ff}
+  .track{height:10px;background:#232743;border-radius:999px;overflow:hidden}
+  .fill{height:100%;width:0;transition:width .5s ease}
+  .secure{background:var(--ok)}
+  .anxious{background:var(--warn)}
+  .avoidant{background:#89c2ff}
+  .disorg{background:var(--bad)}
+  .desc{color:#d8defa}
+  .share{display:grid;gap:10px;margin-top:14px}
+  input[type="url"], input[type="text"]{width:100%;padding:12px 14px;border-radius:12px;border:1px solid #2a2f52;background:#121633;color:#e5e9ff}
+  .compat{display:grid;gap:12px;margin-top:18px}
+  .compat .headline{font-size:clamp(18px,2.2vw,22px);margin:0}
+  .grid2{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+  .badge{padding:2px 8px;border-radius:999px;border:1px solid rgba(255,255,255,.16);font-size:12px}
+  .table{width:100%;border-collapse:collapse}
+  .table th,.table td{border-bottom:1px solid rgba(255,255,255,.08);padding:8px 6px;text-align:left}
+  footer{margin-top:18px;color:#9aa3b2;font-size:12px}
+</style>
+</head>
+<body>
+  <div class="wrap">
+    <!-- INTRO / QUIZ -->
+    <div class="card" id="screen-intro">
+      <h1>Quiz – Styles d’attachement</h1>
+      <p class="lead">Réponds à 5 questions. Résultat détaillé + lien partageable, et un module pour <strong>comparer la compatibilité</strong> entre deux personnes.</p>
+      <div class="nav">
+        <span></span>
+        <button class="primary" id="btn-start">Commencer</button>
+      </div>
+    </div>
+
+    <div class="card hide" id="screen-quiz">
+      <div class="step"><span id="step-text">Question 1 sur 5</span> <span class="pill" id="pill-tip">~30 sec</span></div>
+      <div class="progress"><div class="bar" id="progress"></div></div>
+      <div class="q" id="question-text"></div>
+      <div class="choices" id="choices"></div>
+      <div class="nav">
+        <button class="ghost" id="btn-prev">Précédent</button>
+        <button class="primary" id="btn-next" disabled>Suivant</button>
+      </div>
+    </div>
+
+    <!-- RESULT + SHARE + COMPARE -->
+    <div class="card hide" id="screen-result">
+      <h1 id="headline"></h1>
+      <span class="pill" id="dominant-pill"></span>
+
+      <div class="scores" id="scores"></div>
+      <div class="desc" id="desc" style="margin-top:8px"></div>
+
+      <div class="share">
+        <label for="share-url">⬇️ Ton lien partageable (copie-colle à l’autre personne) :</label>
+        <input id="share-url" type="url" readonly />
+        <div class="nav">
+          <button class="ghost" id="btn-restart">Recommencer</button>
+          <button class="primary" id="btn-copy">Copier le lien</button>
+        </div>
+      </div>
+
+      <div class="compat">
+        <h2 class="headline">Comparer avec un/une partenaire</h2>
+        <div class="grid2">
+          <div>
+            <label for="partner-url">Colle ici le <strong>lien de l’autre</strong> :</label>
+            <input id="partner-url" type="url" placeholder="https://…?r=…" />
+            <div class="nav" style="margin-top:10px">
+              <button class="primary" id="btn-compare">Calculer la compatibilité</button>
+              <button class="ghost" id="btn-swap">Inverser (moi ↔ partenaire)</button>
+            </div>
+          </div>
+          <div id="compat-output" class="hide">
+            <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
+              <div class="pill" id="compat-score">Compatibilité : — %</div>
+              <div class="badge" id="compat-label"></div>
+            </div>
+            <div id="compat-msg" class="desc" style="margin-top:6px"></div>
+            <table class="table" style="margin-top:10px">
+              <thead><tr><th></th><th>Moi</th><th>Partenaire</th></tr></thead>
+              <tbody id="compat-table"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <footer>Outil informatif. Ne remplace pas une évaluation clinique.</footer>
+    </div>
+  </div>
+
+<script>
+/** =========================
+ *  QUESTIONS (5)
+ *  A = Anxieux, B = Évitant, C = Désorganisé, D = Sécure
+ *  ========================= */
+const QUESTIONS = [
+  {
+    text: "Quand la personne que tu aimes devient distante, tu ressens plutôt…",
+    options: [
+      { key: "A", label: "de la panique, tu veux savoir ce qui se passe", style: "anxious" },
+      { key: "B", label: "un certain soulagement, tu aimes ton espace", style: "avoidant" },
+      { key: "C", label: "de la confusion — envie de te rapprocher, mais tu retiens", style: "disorg" },
+      { key: "D", label: "pas grand-chose, tu fais confiance", style: "secure" },
+    ]
+  },
+  {
+    text: "Quand il y a un conflit, tu as tendance à…",
+    options: [
+      { key: "A", label: "vouloir régler tout de suite, quitte à insister", style: "anxious" },
+      { key: "B", label: "t’éloigner pour “laisser retomber la poussière”", style: "avoidant" },
+      { key: "C", label: "réagir fort, puis te fermer complètement", style: "disorg" },
+      { key: "D", label: "en parler calmement quand le moment est bon", style: "secure" },
+    ]
+  },
+  {
+    text: "Face à l’amour, tu crois que…",
+    options: [
+      { key: "A", label: "l’autre finira par se tanner ou partir", style: "anxious" },
+      { key: "B", label: "trop de dépendance, ça tue le désir", style: "avoidant" },
+      { key: "C", label: "c’est dangereux de trop se livrer", style: "disorg" },
+      { key: "D", label: "la proximité rend les deux plus forts", style: "secure" },
+    ]
+  },
+  {
+    text: "Quand ton/ta partenaire t’écrit moins, tu…",
+    options: [
+      { key: "A", label: "vérifies ton téléphone mille fois", style: "anxious" },
+      { key: "B", label: "profites du calme, tu fais tes affaires", style: "avoidant" },
+      { key: "C", label: "te retiens d’écrire, mais ça te bouffe", style: "disorg" },
+      { key: "D", label: "te dis qu’il/elle est occupé(e), et c’est correct", style: "secure" },
+    ]
+  },
+  {
+    text: "Dans une relation, ton plus grand besoin, c’est…",
+    options: [
+      { key: "A", label: "te sentir rassuré et désiré", style: "anxious" },
+      { key: "B", label: "préserver ton autonomie", style: "avoidant" },
+      { key: "C", label: "comprendre pourquoi tu vis autant de hauts et de bas", style: "disorg" },
+      { key: "D", label: "construire quelque chose de sain et prévisible", style: "secure" },
+    ]
+  }
+];
+
+const STYLE_LABEL = {
+  secure: "Sécure",
+  anxious: "Anxieux (préoccupé)",
+  avoidant: "Évitant (détaché)",
+  disorg: "Désorganisé (craintif-évitant)"
+};
+
+const STYLE_TIPS = {
+  secure: "À l’aise avec l’intimité, tu communiques clairement et gères bien les désaccords. Continue à nommer tes besoins et à rester cohérent·e.",
+  anxious: "Tu cherches la validation et crains l’abandon. Travaille l’auto-apaisement, demande des garanties concrètes (rituels, délais de réponse), et choisis des partenaires cohérents.",
+  avoidant: "Tu privilégies l’indépendance et évites la vulnérabilité. Entraîne-toi à tolérer la proximité (petites doses) et à verbaliser ce que tu ressens avant de t’éloigner.",
+  disorg: "Tu veux la proximité mais tu en as peur. Mets en place des repères stables (heures de discussion, règles de pause), et explore tes déclencheurs avec douceur."
+};
+
+/** ========== État ========== */
+let step = 0; // 0..QUESTIONS.length-1
+const answers = new Array(QUESTIONS.length).fill(null);
+let lastOutcome = null;
+
+/** ========== Sélecteurs ========== */
+const scrIntro  = document.getElementById("screen-intro");
+const scrQuiz   = document.getElementById("screen-quiz");
+const scrResult = document.getElementById("screen-result");
+
+const btnStart  = document.getElementById("btn-start");
+const btnPrev   = document.getElementById("btn-prev");
+const btnNext   = document.getElementById("btn-next");
+const btnRestart= document.getElementById("btn-restart");
+const btnCopy   = document.getElementById("btn-copy");
+const btnCompare= document.getElementById("btn-compare");
+const btnSwap   = document.getElementById("btn-swap");
+
+const qText     = document.getElementById("question-text");
+const choicesEl = document.getElementById("choices");
+const stepText  = document.getElementById("step-text");
+const progBar   = document.getElementById("progress");
+
+const headline  = document.getElementById("headline");
+const domPill   = document.getElementById("dominant-pill");
+const scoresEl  = document.getElementById("scores");
+const descEl    = document.getElementById("desc");
+
+const shareUrl  = document.getElementById("share-url");
+const partnerUrl= document.getElementById("partner-url");
+const compatOut = document.getElementById("compat-output");
+const compatScore = document.getElementById("compat-score");
+const compatLabel = document.getElementById("compat-label");
+const compatMsg   = document.getElementById("compat-msg");
+const compatTable = document.getElementById("compat-table");
+
+/** ========== Helpers UI ========== */
+function show(el){ el.classList.remove("hide"); }
+function hide(el){ el.classList.add("hide"); }
+function clamp(n,min,max){ return Math.max(min, Math.min(max, n)); }
+function pct(n,den){ return Math.round((n/den)*100); }
+
+/** ========== NAV ========== */
+btnStart.addEventListener("click", ()=>{
+  hide(scrIntro); show(scrQuiz);
+  step = 0; renderStep();
+});
+
+btnPrev.addEventListener("click", ()=>{
+  step = clamp(step-1, 0, QUESTIONS.length-1);
+  renderStep();
+});
+
+btnNext.addEventListener("click", ()=>{
+  const isLast = step === QUESTIONS.length-1;
+  if(isLast){ submitQuiz(); } else { step = clamp(step+1, 0, QUESTIONS.length-1); renderStep(); }
+});
+
+if(btnRestart) btnRestart.addEventListener("click", ()=>{
+  answers.fill(null); step = 0; hide(scrResult); show(scrQuiz); compatOut.classList.add("hide"); renderStep();
+});
+
+if(btnCopy) btnCopy.addEventListener("click", ()=>{
+  navigator.clipboard.writeText(shareUrl.value).then(()=>{
+    btnCopy.textContent = "Lien copié ✓";
+    setTimeout(()=>btnCopy.textContent="Copier le lien", 1400);
+  });
+});
+
+btnCompare.addEventListener("click", ()=>{
+  try{
+    const mine = lastOutcome;
+    const otherAns = parseAnswersFromURL(partnerUrl.value);
+    if(!otherAns) throw new Error("Lien invalide ou incomplet.");
+    const theirs = computeOutcome(otherAns);
+    renderCompatibility(mine, theirs);
+  }catch(e){
+    compatOut.classList.remove("hide");
+    compatScore.textContent = "Compatibilité : — %";
+    compatLabel.textContent = "";
+    compatMsg.textContent = e.message || "Impossible de lire le lien.";
+    compatTable.innerHTML = "";
+  }
+});
+
+btnSwap.addEventListener("click", ()=>{
+  if(compatTable.dataset.swapped === "1"){
+    compatTable.dataset.swapped = "0";
+  }else{
+    compatTable.dataset.swapped = "1";
+  }
+  // Rejouer le calcul si déjà affiché
+  if(!compatOut.classList.contains("hide") && compatTable.innerHTML){
+    btnCompare.click();
+  }
+});
+
+/** ========== Rendu question ========== */
+function renderStep(){
+  const q = QUESTIONS[step];
+  stepText.textContent = `Question ${step+1} sur ${QUESTIONS.length}`;
+  progBar.style.width = `${((step)/QUESTIONS.length)*100}%`;
+  qText.textContent = q.text;
+
+  choicesEl.innerHTML = "";
+  q.options.forEach((opt, idx) => {
+    const id = `q${step}_opt${idx}`;
+    const row = document.createElement("label");
+    row.className = "choice";
+    row.innerHTML = `
+      <input type="radio" name="q${step}" id="${id}" value="${opt.key}" ${answers[step]?.key===opt.key?"checked":""}/>
+      <div>
+        <div><span class="kbd">${opt.key}</span>${opt.label}</div>
+      </div>
+    `;
+    row.addEventListener("click", ()=>{
+      answers[step] = { key: opt.key, style: opt.style };
+      btnNext.disabled = false;
+    });
+    choicesEl.appendChild(row);
+  });
+
+  btnPrev.disabled = step===0;
+  btnNext.textContent = step === QUESTIONS.length-1 ? "Voir le résultat" : "Suivant";
+  btnNext.disabled = !answers[step];
+}
+
+/** ========== Calcul résultat ========== */
+function computeOutcome(ansArray){
+  const tally = { secure:0, anxious:0, avoidant:0, disorg:0 };
+  ansArray.forEach(a=> { tally[a.style]++; });
+  const order = Object.entries(tally).sort((a,b)=>b[1]-a[1]);
+  const [domKey, domCount] = order[0];
+  const total = ansArray.length;
+  return { tally, domKey, total, answers: ansArray };
+}
+
+function submitQuiz(){
+  const missing = answers.findIndex(a => !a);
+  if(missing !== -1){ step = missing; renderStep(); return; }
+
+  lastOutcome = computeOutcome(answers);
+  renderResult(lastOutcome);
+}
+
+function renderResult(out){
+  hide(scrQuiz); show(scrResult);
+
+  headline.textContent = `Ton style dominant : ${STYLE_LABEL[out.domKey]}`;
+  domPill.textContent = STYLE_LABEL[out.domKey];
+
+  // Scores
+  scoresEl.innerHTML = "";
+  ["secure","anxious","avoidant","disorg"].forEach(k=>{
+    const row = document.createElement("div"); row.className = "meter";
+    const label = document.createElement("div"); label.className = "label"; label.textContent = STYLE_LABEL[k];
+    const track = document.createElement("div"); track.className = "track";
+    const fill  = document.createElement("div"); fill.className = `fill ${k==="secure"?"secure":k==="anxious"?"anxious":k==="avoidant"?"avoidant":"disorg"}`;
+    const valPct = pct(out.tally[k], out.total);
+    const valTxt = document.createElement("div"); valTxt.textContent = valPct + "%";
+    valTxt.style.textAlign = "right";
+    fill.style.width = "0%";
+    track.appendChild(fill);
+    row.appendChild(label);
+    row.appendChild(track);
+    row.appendChild(valTxt);
+    scoresEl.appendChild(row);
+    setTimeout(()=>{ fill.style.width = valPct + "%"; }, 50);
+  });
+
+  descEl.textContent = STYLE_TIPS[out.domKey];
+
+  // Lien partageable
+  const code = encodeAnswers(out.answers.map(a=>a.key).join(""));
+  const url = buildURLWithParam(code);
+  shareUrl.value = url;
+}
+
+/** ========== Encodage / Décodage des réponses ========== */
+function encodeAnswers(letterString){
+  // Simple base64 URL-safe
+  const b64 = btoa(letterString).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
+  return `v1.${b64}`; // versionnage
+}
+
+function decodeAnswers(code){
+  if(!code || !code.startsWith("v1.")) return null;
+  const b64 = code.slice(3).replace(/-/g,'+').replace(/_/g,'/');
+  try{
+    const pad = b64.length % 4 ? "=".repeat(4 - (b64.length % 4)) : "";
+    return atob(b64 + pad);
+  }catch{ return null; }
+}
+
+function buildURLWithParam(encoded){
+  const base = location.origin + location.pathname;
+  const url = new URL(base);
+  url.searchParams.set("r", encoded);
+  return url.toString();
+}
+
+function parseAnswersFromURL(u){
+  if(!u) return null;
+  const url = new URL(u, location.origin);
+  const code = url.searchParams.get("r") || "";
+  const letters = decodeAnswers(code);
+  if(!letters || letters.length !== QUESTIONS.length) return null;
+
+  // Map lettres -> styles (A,B,C,D)
+  const map = { A:"anxious", B:"avoidant", C:"disorg", D:"secure" };
+  const arr = letters.split("").map((L,i)=>{
+    const style = map[L];
+    if(!style) throw new Error("Lettres invalides.");
+    return { key:L, style };
+  });
+  return arr;
+}
+
+/** ========== Compatibilité ========== */
+/* Calcul:
+   - Convertit les comptes [secure, anxious, avoidant, disorg] en vecteurs normalisés.
+   - Similarité cosinus -> 0..1, converti en %.
+   - Label qualitatif + message bref.
+*/
+function styleVector(out){
+  const v = [
+    out.tally.secure,
+    out.tally.anxious,
+    out.tally.avoidant,
+    out.tally.disorg
+  ];
+  const norm = Math.hypot(...v) || 1;
+  return v.map(x=>x/norm);
+}
+
+function cosine(a,b){
+  let dot=0; for(let i=0;i<a.length;i++) dot += a[i]*b[i];
+  return dot; // vecteurs normalisés => déjà dans [0,1]
+}
+
+function labelForScore(p){
+  if(p >= 85) return ["✨ Excellent", "Vous dansez au même rythme. Gardez la communication claire et des rituels qui nourrissent le lien."];
+  if(p >= 70) return ["✅ Fort", "Beaucoup d’alignement. Quelques ajustements d’habitudes et ça roule."];
+  if(p >= 55) return ["⚖️ Moyen", "Il y a du potentiel, mais vos réflexes d’attachement diffèrent. Misez sur des règles de jeu simples."];
+  if(p >= 40) return ["🚧 Fragile", "Dynamiques contrastées. Il faudra des repères stables et du courage pour parler vrai."];
+  return ["🧩 Difficile", "Trajectoires opposées. C’est jouable, mais exigeant: patience, cohérence, limites claires."];
+}
+
+function renderCompatibility(mine, theirs){
+  // Swap affichage si demandé
+  const swapped = compatTable.dataset.swapped === "1";
+  const A = swapped ? theirs : mine;
+  const B = swapped ? mine  : theirs;
+
+  const va = styleVector(A);
+  const vb = styleVector(B);
+  const sim = cosine(va, vb);
+  const score = Math.round(sim * 100);
+
+  const [label, msg] = labelForScore(score);
+  compatOut.classList.remove("hide");
+  compatScore.textContent = `Compatibilité : ${score} %`;
+  compatLabel.textContent = label;
+  compatMsg.textContent = msg;
+
+  // Tableau comparatif
+  const keys = ["secure","anxious","avoidant","disorg"];
+  compatTable.innerHTML = "";
+  keys.forEach(k=>{
+    const tr = document.createElement("tr");
+    const name = STYLE_LABEL[k];
+    const aPct = pct(A.tally[k], A.total) + "%";
+    const bPct = pct(B.tally[k], B.total) + "%";
+    tr.innerHTML = `<td>${name}</td><td>${aPct}</td><td>${bPct}</td>`;
+    compatTable.appendChild(tr);
+  });
+}
+
+/** ========== Démarrage / Raccourcis ========== */
+document.addEventListener("keydown",(e)=>{
+  const k = e.key.toUpperCase();
+  if(!scrQuiz.classList.contains("hide")){
+    const q = QUESTIONS[step];
+    const idx = q.options.findIndex(o=>o.key===k);
+    if(idx>=0){
+      answers[step] = { key: q.options[idx].key, style: q.options[idx].style };
+      btnNext.disabled = false;
+      const radios = choicesEl.querySelectorAll('input[type="radio"]');
+      radios[idx].checked = true;
+    }
+    if(e.key==="Enter" && !btnNext.disabled){ btnNext.click(); }
+    if(e.key==="ArrowLeft"){ btnPrev.click(); }
+    if(e.key==="ArrowRight" && !btnNext.disabled){ btnNext.click(); }
+  }
+});
+
+// Auto-chargement si l’URL contient déjà ?r=… (mode lecture seule du résultat)
+(function bootFromURL(){
+  const params = new URLSearchParams(location.search);
+  const r = params.get("r");
+  if(!r) return;
+  try{
+    const letters = decodeAnswers(`v1.${r}`) || decodeAnswers(r) || "";
+    if(letters.length === QUESTIONS.length){
+      const map = { A:"anxious", B:"avoidant", C:"disorg", D:"secure" };
+      const arr = letters.split("").map(L=>({ key:L, style: map[L] }));
+      lastOutcome = computeOutcome(arr);
+      hide(scrIntro); hide(scrQuiz); show(scrResult);
+      renderResult(lastOutcome);
+    }
+  }catch{}
+})();
+</script>
+</body>
+</html>
